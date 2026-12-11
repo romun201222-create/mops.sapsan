@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10172b">
+<title>Мопс Симулятор: Сапсан</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#0d1117;color:#fff;font-family:system-ui,Arial}
+#wrap{position:relative;width:100%;height:100%;max-width:1000px;margin:auto;background:#111b35;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.panel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:16px;background:rgba(8,12,25,.92);overflow:auto}
+.hidden{display:none!important}
+h1{font-size:clamp(25px,6vw,42px);color:#ff5573;text-shadow:2px 3px #000;margin-bottom:8px}
+h2{color:#ffc857;margin-bottom:10px}
+p{color:#c3cbe3;margin:7px 0}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:8px 0}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:800;font-size:14px;color:#fff;background:#e94560}
+button:active{transform:scale(.96)}
+.secondary{background:#23436d}.choice{background:#182746;border:2px solid #34517a}.choice.active{border-color:#ff5573;background:#263d65}
+.card{background:#172746;border:1px solid #34517a;border-radius:10px;padding:10px;width: min(185px,42vw);margin:3px}
+.card p{font-size:12px}
+#hud{position:absolute;z-index:3;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;font-size:14px;font-weight:900;text-shadow:1px 2px #000;pointer-events:none}
+#boss{position:absolute;z-index:3;top:42px;left:50%;transform:translateX(-50%);width:min(300px,70vw);text-align:center;font-size:12px;text-shadow:1px 2px #000;pointer-events:none}
+.bar{height:12px;background:#333;border:1px solid white;border-radius:10px;overflow:hidden}.fill{height:100%;width:100%;background:#ff4565}
+#controls{position:absolute;z-index:4;bottom:15px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+.pad{display:flex;gap:9px;pointer-events:auto}.ctrl{background:#172746cc;border:2px solid #fff;border-radius:18px;min-width:62px;min-height:58px;font-size:20px;touch-action:none}
+#attack{background:#e94560dd;border-radius:50%;width:76px;height:76px}
+#hint{position:absolute;z-index:3;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff9;text-shadow:1px 1px #000;white-space:nowrap;pointer-events:none}
+@media (orientation:portrait){#wrap{width:100%;height:100%}#hud{font-size:12px}.ctrl{min-width:58px;min-height:55px}}
+</style>
+</head>
+<body><div id="wrap">
+<canvas id="game" width="900" height="520"></canvas>
+<div id="hud" class="hidden"><span>⭐ <b id="score">0</b></span><span>📍 <b id="loc">День</b></span><span>🦴 <b id="bones">0</b></span></div>
+<div id="boss" class="hidden">⚠️ БОСС: БРОНЕПОЕЗД «САПСАН-X»<div class="bar"><div id="bossfill" class="fill"></div></div></div>
+<div id="controls" class="hidden">
+ <div class="pad"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button><button class="ctrl" id="jump">⬆</button></div>
+ <button class="ctrl" id="attack">ГАВ!</button>
+</div><div id="hint" class="hidden">◀ ▶ движение · ⬆ прыжок · ГАВ! атака</div>
+
+<section id="menu" class="panel">
+<h1>🐶 МОПС СИМУЛЯТОР</h1><p>Баланс косточек: <b id="menubones" style="color:#ffc857">0</b> 🦴</p>
+<p>ВЫБЕРИ СКИН</p><div class="row">
+<button class="choice active" data-skin="classic">🐶 Обычный</button><button class="choice" data-skin="sapsan">🚄 Машинист</button><button class="choice" data-skin="cyber">🤖 Кибер-мопс</button></div>
+<p>СТАРТОВАЯ ЛОКАЦИЯ</p><div class="row">
+<button class="choice active" data-loc="day">☀️ День</button><button class="choice" data-loc="night">🌃 Ночной Питер</button><button class="choice" data-loc="winter">❄️ Зима</button></div>
+<div class="row"><button id="start">▶ В ПУТЬ</button><button class="secondary" id="shopopen">🛒 МАГАЗИН</button></div>
+<p style="font-size:11px">Автосохранение прогресса включено</p></section>
+
+<section id="shop" class="panel hidden"><h2>🛒 МАГАЗИН ПРОКАЧКИ</h2><p>Косточки: <b id="shopbones">0</b> 🦴</p>
+<div class="row">
+<div class="card"><b>🦘 Двойной прыжок</b><p>Второй прыжок в воздухе</p><button id="buydouble">25 🦴</button></div>
+<div class="card"><b>🧲 Магнит костей</b><p>Притягивает косточки</p><button id="buymagnet">40 🦴</button></div>
+<div class="card"><b>💥 Мега-Гав</b><p>Усиленная атака босса</p><button id="buymega">50 🦴</button></div></div>
+<button class="secondary" id="shopback">⬅ НАЗАД</button></section>
+
+<section id="over" class="panel hidden"><h1>💥 ЗАЕЗД ОКОНЧЕН</h1><p>Счёт: <b id="finalscore">0</b></p><p>Побеждено боссов: <b id="finalboss">0</b></p><div class="row"><button id="again">🔄 ЕЩЁ РАЗ</button><button class="secondary" id="tomenu">🏠 В МЕНЮ</button></div></section>
+<section id="pause" class="panel hidden"><h1>⏸ ПАУЗА</h1><button id="resume">ПРОДОЛЖИТЬ</button><button class="secondary" id="pausemenu" style="margin-top:8px">В МЕНЮ</button></section>
+</div>
+<script>
+(()=> {
+const canvas=document.getElementById('game'), c=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const panels=['menu','shop','over','pause'];
+let save={bones:0,doubleJump:false,magnet:false,megaBark:false};
+try{save={...save,...JSON.parse(localStorage.getItem('mopsSave')||'{}')}}catch(e){}
+let skin='classic', location='day', running=false, paused=false, score=0,bosses=0,frame=0,speed=4,spawn=0,boss=null,objects=[],particles=[];
+const player={x:140,y:360,w:62,h:58,vy:0,onGround:true,jumps:0,attack:0,inv:0};
+const ground=430;
+function persist(){localStorage.setItem('mopsSave',JSON.stringify(save));$('menubones').textContent=save.bones}
+function show(id){panels.forEach(p=>$(p).classList.toggle('hidden',p!==id))}
+function setHud(v){['hud','controls','hint'].forEach(id=>$(id).classList.toggle('hidden',!v))}
+function locName(){return {day:'День',night:'Ночной Питер',winter:'Зима'}[location]}
+document.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{skin=b.dataset.skin;document.querySelectorAll('[data-skin]').forEach(x=>x.classList.toggle('active',x===b))});
+document.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{location=b.dataset.loc;document.querySelectorAll('[data-loc]').forEach(x=>x.classList.toggle('active',x===b))});
+$('shopopen').onclick=()=>{updateShop();show('shop')};$('shopback').onclick=()=>show('menu');
+function updateShop(){$('shopbones').textContent=save.bones;$('buydouble').textContent=save.doubleJump?'КУПЛЕНО':'25 🦴';$('buymagnet').textContent=save.magnet?'КУПЛЕНО':'40 🦴';$('buymega').textContent=save.megaBark?'КУПЛЕНО':'50 🦴'}
+function buy(key,cost){if(save[key])return;if(save.bones<cost){alert('Не хватает косточек!');return}save.bones-=cost;save[key]=true;persist();updateShop()}
+$('buydouble').onclick=()=>buy('doubleJump',25);$('buymagnet').onclick=()=>buy('magnet',40);$('buymega').onclick=()=>buy('megaBark',50);
+function start(){show('menu');$('loc').textContent=locName();score=0;bosses=0;frame=0;speed=4;spawn=0;objects=[];particles=[];boss=null;player.x=140;player.y=ground-player.h;player.vy=0;player.jumps=0;player.inv=0;running=true;paused=false;show('menu');$('menu').classList.add('hidden');setHud(true);$('score').textContent='0';$('bones').textContent=save.bones;requestAnimationFrame(loop)}
+$('start').onclick=start;$('again').onclick=start;$('tomenu').onclick=()=>{running=false;setHud(false);show('menu');persist()};
+$('pausemenu').onclick=()=>{running=false;setHud(false);show('menu');persist()};
+$('resume').onclick=()=>{paused=false;show('menu');$('menu').classList.add('hidden');requestAnimationFrame(loop)};
+function pause(){if(running&&!paused){paused=true;show('pause')}}
+function jump(){if(!running||paused)return;if(player.onGround|| (save.doubleJump&&player.jumps<2)){player.vy=player.jumps===0?-12:-10;player.onGround=false;player.jumps++;sound(520)}}
+function bark(){if(!running||paused)return;player.attack=18;sound(130);if(boss){boss.hp-=save.megaBark?24:12;if(boss.hp<=0){boss=null;bosses++;score+=500;save.bones+=20;persist()}}}
+function bindHold(id,fn){const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();fn(true)});el.addEventListener('pointerup',()=>fn(false));el.addEventListener('pointerleave',()=>fn(false));el.addEventListener('pointercancel',()=>fn(false))}
+let left=false,right=false;bindHold('left',v=>left=v);bindHold('right',v=>right=v);$('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});$('attack').addEventListener('pointerdown',e=>{e.preventDefault();bark()});
+window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp')jump();if(e.code==='ArrowLeft')left=true;if(e.code==='ArrowRight')right=true;if(e.code==='KeyF')bark();if(e.code==='Escape')pause()});
+window.addEventListener('keyup',e=>{if(e.code==='ArrowLeft')left=false;if(e.code==='ArrowRight')right=false});
+function sound(freq){try{let a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=freq;g.gain.setValueAtTime(.08,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.12);o.start();o.stop(a.currentTime+.12);o.onended=()=>a.close()}catch(e){}}
+function spawnObj(){let r=Math.random();if(r<.68)objects.push({type:'bone',x:940,y:280+Math.random()*110,r:12});else objects.push({type:'obstacle',x:940,y:ground-35,w:30,h:35})}
+function drawBackground(){
+let sky=location==='night'?'#10152f':location==='winter'?'#b9d8ec':'#68c8ef',gnd=location==='night'?'#18243b':location==='winter'?'#eaf6ff':'#38864a';
+let grad=c.createLinearGradient(0,0,0,ground);grad.addColorStop(0,sky);grad.addColorStop(1,location==='day'?'#d6f5ff':sky);c.fillStyle=grad;c.fillRect(0,0,900,520);
+if(location==='night'){c.fillStyle='#fff';for(let i=0;i<35;i++){let x=(i*83)%900,y=(i*47)%220;c.fillRect(x,y,2,2)}c.fillStyle='#f6d88a';c.beginPath();c.arc(760,90,35,0,7);c.fill()}
+if(location==='winter'){c.fillStyle='#fff';for(let i=0;i<45;i++){let x=(i*71+frame*.3)%900,y=(i*37+frame*.7)%400;c.beginPath();c.arc(x,y,2,0,7);c.fill()}}
+c.fillStyle=location==='night'?'#202b48':location==='winter'?'#d8e9f4':'#4c9c57';c.fillRect(0,ground,900,90);
+c.fillStyle=location==='night'?'#d5a74a':location==='winter'?'#aabfce':'#6d5436';c.fillRect(0,ground+12,900,8);
+for(let x=-(frame*speed%80);x<920;x+=80){c.fillStyle=location==='winter'?'#fff': '#254f35';c.fillRect(x,ground+25,35,4)}
+}
+function drawPug(){
+let x=player.x,y=player.y;c.save();c.translate(x,y);
+if(skin==='sapsan'){c.fillStyle='#263e66';c.fillRect(9,24,46,30);c.fillStyle='#f3c64e';c.fillRect(12,28,40,5);c.fillStyle='#25334d';c.fillRect(14,0,35,12);c.fillStyle='#e7e7e7';c.fillRect(21,-5,22,7)}
+else if(skin==='cyber'){c.fillStyle='#36d8d0';c.fillRect(8,24,48,30);c.strokeStyle='#ff4be1';c.lineWidth=3;c.strokeRect(8,24,48,30)}
+c.fillStyle='#bd8b63';c.beginPath();c.ellipse(32,34,29,25,0,0,7);c.fill();
+c.fillStyle='#5d382e';c.beginPath();c.ellipse(9,19,9,13,-.3,0,7);c.ellipse(55,19,9,13,.3,0,7);c.fill();
+c.fillStyle='#d5a17a';c.beginPath();c.arc(32,22,24,0,7);c.fill();
+c.fillStyle='#39251f';c.beginPath();c.arc(23,18,3.5,0,7);c.arc(42,18,3.5,0,7);c.fill();
+c.fillStyle='#282020';c.beginPath();c.ellipse(32,29,7,5,0,0,7);c.fill();
+c.strokeStyle='#5a3029';c.lineWidth=2;c.beginPath();c.arc(32,34,8,.2,2.9);c.stroke();
+c.fillStyle='#52372b';c.fillRect(15,51,10,7);c.fillRect(42,51,10,7);
+if(player.attack>0){c.fillStyle='#fff4a8';c.font='bold 22px system-ui';c.fillText('ГАВ!',58,10)}
+c.restore();
+}
+function loop(){
+if(!running||paused)return;frame++;speed=Math.min(8,4+frame/1500);score++;
+$('score').textContent=score;
+drawBackground();
+if(left)player.x=Math.max(15,player.x-5);if(right)player.x=Math.min(820,player.x+5);
+player.vy+=.55;player.y+=player.vy;if(player.y+player.h>=ground){player.y=ground-player.h;player.vy=0;player.onGround=true;player.jumps=0}
+if(player.attack>0)player.attack--;if(player.inv>0)player.inv--;
+spawn++;if(spawn>Math.max(48,95-speed*5)){spawn=0;spawnObj()}
+if(!boss&&frame%850===0){boss={x:700,hp:100,max:100};}
+objects.forEach(o=>o.x-=speed);
+if(save.magnet)objects.forEach(o=>{if(o.type==='bone'&&Math.abs(o.x-player.x)<150&&Math.abs(o.y-player.y)<130){o.x+=(player.x+30-o.x)*.08;o.y+=(player.y+25-o.y)*.08}});
+objects=objects.filter(o=>o.x>-50);
+for(let i=objects.length-1;i>=0;i--){let o=objects[i],hit=player.x+player.w>o.x&&player.x<o.x+(o.w||24)&&player.y+player.h>o.y-(o.r||0)&&player.y<o.y+(o.h||24);
+if(hit){if(o.type==='bone'){save.bones++;$('bones').textContent=save.bones;persist();sound(780)}else if(player.inv===0){player.inv=60;score=Math.max(0,score-100);if(player.y>ground-90)player.vy=-6;else if(score<100){endGame();return}}objects.splice(i,1)}}
+objects.forEach(o=>{if(o.type==='bone'){c.fillStyle='#fff0a6';c.font='bold 25px serif';c.fillText('🦴',o.x,o.y)}else{c.fillStyle='#b84b42';c.fillRect(o.x,o.y,o.w,o.h);c.fillStyle='#f7b267';c.fillRect(o.x+5,o.y+5,8,7)}});
+if(boss){boss.x=Math.max(620,boss.x-.4);c.fillStyle='#303c55';c.fillRect(boss.x,ground-85,190,75);c.fillStyle='#d84a55';c.fillRect(boss.x+15,ground-75,160,20);c.fillStyle='#f4d35e';c.fillRect(boss.x+35,ground-49,120,8);c.fillStyle='#fff';c.font='bold 15px system-ui';c.fillText('САПСАН-X',boss.x+42,ground-90);$('boss').classList.remove('hidden');$('bossfill').style.width=(boss.hp/boss.max*100)+'%';if(player.attack>0&&player.x+player.w>boss.x-5&&player.x<boss.x+190){boss.hp-=0.5}}
+else $('boss').classList.add('hidden');
+drawPug();
+requestAnimationFrame(loop);
+}
+function endGame(){running=false;setHud(false);$('boss').classList.add('hidden');$('finalscore').textContent=score;$('finalboss').textContent=bosses;persist();show('over')}
+$('loc').textContent=locName();persist();
+})();
+</script></body></html>
